@@ -12,10 +12,8 @@ class ExperienceFormPage extends StatefulWidget {
 class _ExperienceFormPageState extends State<ExperienceFormPage> {
   final _formKey = GlobalKey<FormState>();
 
-  final TextEditingController _startDateController =
-      TextEditingController();
-  final TextEditingController _endDateController =
-      TextEditingController();
+  final TextEditingController _startDateController = TextEditingController();
+  final TextEditingController _endDateController = TextEditingController();
 
   String _title = "";
   String _description = "";
@@ -65,8 +63,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
       _startDateController.text = _formatDate(_startedAt!);
 
       // Hapus tanggal selesai jika tidak lagi setelah tanggal mulai.
-      if (_endedAt != null &&
-          !_endedAt!.isAfter(_startedAt!)) {
+      if (_endedAt != null && !_endedAt!.isAfter(_startedAt!)) {
         _endedAt = null;
         _endDateController.clear();
       }
@@ -76,16 +73,13 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   Future<void> _selectEndDate() async {
     if (_startedAt == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pilih tanggal mulai terlebih dahulu.'),
-        ),
+        const SnackBar(content: Text('Pilih tanggal mulai terlebih dahulu.')),
       );
       return;
     }
 
     final today = _dateOnly(DateTime.now());
-    final firstAvailableDate =
-        _startedAt!.add(const Duration(days: 1));
+    final firstAvailableDate = _startedAt!.add(const Duration(days: 1));
 
     if (firstAvailableDate.isAfter(today)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -339,8 +333,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                     return 'Tanggal selesai wajib dipilih.';
                   }
 
-                  if (_startedAt != null &&
-                      !_endedAt!.isAfter(_startedAt!)) {
+                  if (_startedAt != null && !_endedAt!.isAfter(_startedAt!)) {
                     return 'Tanggal selesai harus setelah tanggal mulai.';
                   }
 
