@@ -8,11 +8,20 @@ MyPortfolio Mobile merupakan aplikasi sederhana berbasis Flutter yang dibuat seb
 - Menampilkan SnackBar sebagai feedback ketika tombol ditekan.
 - Menggunakan warna berbeda untuk setiap tombol.
 - Menggunakan color palette Old Copper, Butter Yellow, Nebula, dan Seashell.
+- Menampilkan daftar dan detail Proyek serta Pengalaman yang diambil dari backend Django REST Framework.
+- Login menggunakan token, dan menambah Proyek atau Pengalaman hanya bisa dilakukan setelah login.
+- Logout dari drawer maupun kartu menu.
+
 
 ## Tech Stack
 - **Flutter** – Framework untuk membangun aplikasi mobile.
 - **Dart** – Bahasa pemrograman yang digunakan.
 - **Material Design** – Komponen UI untuk tampilan aplikasi.
+- **Django REST Framework** – Backend API (repository terpisah).
+- **http** – Pemanggilan API dari Flutter.
+- **provider** – Menyediakan `ApiClient` dan `AuthState` ke seluruh aplikasi.
+- **json_serializable** dan **build_runner** – Generate kode serialisasi JSON.
+- **GitHub Actions** – CI/CD dan build APK.
 
 ## Getting Started
 ### Prerequisites
@@ -42,16 +51,31 @@ flutter analyze
 ## Project Structure
 ```text
 myportofolio_mobile/
+├── .github/workflows/main.yaml
 ├── android/
 ├── ios/
 ├── web/
 ├── lib/
+│   ├── models/
+│   │   ├── experience.dart
+│   │   └── project.dart
 │   ├── screens/
+│   │   ├── experience_detail_screen.dart
 │   │   ├── experience_form.dart
+│   │   ├── experience_list_screen.dart
+│   │   ├── login_screen.dart
+│   │   ├── menu.dart
+│   │   ├── project_detail_screen.dart
 │   │   ├── project_form.dart
-│   │   └── menu.dart
+│   │   └── project_list_screen.dart
+│   ├── services/
+│   │   ├── api_client.dart
+│   │   └── auth_state.dart
 │   ├── widgets/
-│   │   └── left_drawer.dart
+│   │   ├── auth_guard.dart
+│   │   ├── left_drawer.dart
+│   │   └── project_card.dart
+│   ├── config.dart
 │   └── main.dart
 ├── test/
 ├── pubspec.yaml
@@ -76,6 +100,16 @@ myportofolio_mobile/
 - Menyesuaikan layout agar tidak mengalami overflow.
 - Menambahkan interaksi SnackBar pada setiap ItemCard.
 - Memperbarui dokumentasi dan AI disclosure.
+
+### Tutorial 10 dan Tugas 9
+- Menambahkan `TokenAuthentication` dan `django-cors-headers` di backend, serta endpoint login dan logout token.
+- Membuat model `Project` dan `Experience` dengan `json_serializable`.
+- Membuat `ApiClient` untuk GET dan POST ke API, dan `AuthState` untuk menyimpan token.
+- Membuat halaman daftar dan detail untuk Proyek dan Pengalaman menggunakan `FutureBuilder` dan `RefreshIndicator`.
+- Membuat halaman login dan `ensureLoggedIn` agar form tambah data hanya bisa dibuka setelah login.
+- Mengubah form Pengalaman agar mengirim data ke API dengan token.
+- Mengubah `started_at` pada model `Experience` dari `auto_now_add` menjadi `default=timezone.now` agar tanggal mulai bisa diisi dari form.
+- Membuat workflow GitHub Actions untuk CI dan build APK.
 
 ## Refleksi Tugas
 ### Tugas 7
@@ -153,3 +187,27 @@ Saya menggunakan `Column` untuk menyusun input secara vertikal agar formulir leb
 
 #### AI Disclosure - Tugas 8
 Saya menggunakan ChatGPT untuk membantu memahami instruksi tugas, menyusun struktur form pengalaman berdasarkan model Experience pada website portofolio, serta mencari alternatif implementasi navigasi, date picker, dan validasi input. Saya juga menggunakan ChatGPT untuk membantu memeriksa kemungkinan kesalahan pada kode. Setelah itu, saya menyesuaikan dan menerapkan kode pada project serta menguji alur navigasi dan validasi secara langsung.
+
+### Tugas 9
+#### 1. Mengapa kita menggunakan `@JsonSerializable(fieldRename: FieldRename.snake)` dan `@JsonKey(includeToJson: false)` alih-alih mengirim objek `Map<String, dynamic>` mentah langsung dari widget? Jelaskan satu bug yang dicegah atau dapat dicegah oleh pendekatan ini pada model bagianmu.
+
+Dengan `@JsonSerializable(fieldRename: FieldRename.snake)`, nama field di Dart yang memakai camelCase seperti `endedAt` otomatis dipetakan ke kunci JSON di DRF yang memakai snake_case, yaitu `ended_at`. Jadi saya tidak perlu menulis nama kunci secara manual di setiap tempat. Sementara itu, `@JsonKey(includeToJson: false)` dipakai untuk field yang diisi oleh server, seperti `id`, `is_ongoing`, `category_display`, dan data star, supaya field tersebut tidak ikut terkirim ketika POST.
+
+Kalau memakai `Map` mentah, kunci hanya berupa string sehingga typo tidak ketahuan oleh compiler. Contohnya di bagian Experience, kalau saya salah menulis `'endedAt'` padahal DRF mengharapkan `'ended_at'`, server tidak akan memberi error. Field itu hanya diabaikan, sehingga pengalaman yang sudah punya tanggal selesai tersimpan seolah masih berlangsung. Dengan model, kesalahan seperti ini dicegah karena nama field hanya ditulis sekali di class dan konversinya dibuat otomatis oleh generator.
+
+#### 2. Mengapa `Future` yang diteruskan ke `FutureBuilder` harus diinisialisasi di dalam `initState()` alih-alih langsung di dalam `build()`, dan mengapa `ApiClient` sebaiknya melempar `ApiException` daripada mengembalikan `null` pada respons HTTP non-2xx?
+
+Metode `build()` bisa dipanggil berkali-kali, misalnya ketika ada `setState`, layar diputar, atau tema berubah. Kalau `Future` dibuat di dalam `build()`, setiap build akan mengirim request HTTP baru, sehingga tampilan bisa berkedip kembali ke loading dan jaringan terpakai tanpa perlu. Dengan membuatnya di `initState()`, request hanya dikirim sekali ketika halaman dibuka. Kalau data perlu dimuat ulang, saya melakukannya secara eksplisit lewat `_reload()` pada tombol Retry atau pull-to-refresh. Kalau `ApiClient` mengembalikan `null` saat gagal, kita tidak tahu penyebabnya, apakah token tidak valid (401), data tidak sesuai (400), tidak punya izin (403), atau server bermasalah (500). Dengan `ApiException` yang membawa status code, UI bisa bereaksi berbeda. Misalnya pada 401 aplikasi menghapus sesi dan meminta login ulang, sedangkan pada error lain aplikasi menampilkan SnackBar. `FutureBuilder` juga bisa langsung menampilkan state error dengan tombol Retry lewat `snapshot.hasError`.
+
+#### 3. Bandingkan `SessionAuthentication` milik Django dengan `TokenAuthentication` milik DRF. Mengapa `myportfolio_mobile` menggunakan `TokenAuthentication` sementara `SessionAuthentication` tetap diaktifkan pada backend Django?
+
+`SessionAuthentication` menyimpan sesi login di server dan mengandalkan cookie yang dikelola otomatis oleh browser, ditambah token CSRF untuk request yang mengubah data. Ini cocok untuk website karena browser memang mengurus cookie sendiri. `TokenAuthentication` bekerja dengan cara klien mengirim header `Authorization: Token <key>` pada setiap request yang perlu login, tanpa cookie dan tanpa CSRF. Aplikasi mobile tidak punya mekanisme cookie seperti browser, jadi token lebih sederhana dipakai. Token juga mudah dicabut, yaitu lewat endpoint logout yang menghapus token tersebut. `SessionAuthentication` tetap diaktifkan karena website portofolio, Django Admin, dan Browsable API masih memakai sesi. Di `settings.py`, `TokenAuthentication` saya letakkan lebih dulu supaya request tanpa kredensial yang valid mendapat 401. Di views Experience saya juga menghapus `@authentication_classes([SessionAuthentication])` karena decorator itu menimpa pengaturan global sehingga token dari Flutter tidak dikenali.
+
+#### 4. Jelaskan peran job `build` (`very_good_workflows`) dan `build_apk` dalam pipeline `.github/workflows/main.yaml` milikmu. Mengapa berkas `*.g.dart` dimasukkan ke `.gitignore` meskipun CI membutuhkannya?
+
+Job `build` memakai workflow `flutter_package.yml` dari very_good_workflows. Di balik layar, workflow ini menjalankan perintah setup (di sini `dart run build_runner build`), menginstal dependencies dengan `flutter pub get`, memeriksa format kode dengan `dart format`, menjalankan analisis statis dengan `flutter analyze`, menjalankan test beserta coverage, lalu memeriksa apakah coverage memenuhi `min_coverage`. Job `build_apk` memakai `needs: build`, jadi hanya berjalan kalau `build` sudah lulus. Job ini membuat APK release dan mengunggahnya sebagai artefak `app-release-apk`.
+
+File `*.g.dart` dimasukkan ke `.gitignore` karena merupakan hasil generate yang bisa dibuat ulang kapan saja dari class model. Kalau di-commit, riwayat Git jadi penuh perubahan otomatis, bisa menimbulkan konflik, dan bisa tidak sinkron dengan model aslinya. CI tetap bisa menganalisis dan membangun aplikasi karena menjalankan `build_runner` lebih dulu, baik lewat `setup` di job `build` maupun langkah tersendiri di job `build_apk`.
+
+#### AI Disclosure - Tugas 9
+Selama mengerjakan tugas ini, saya menggunakan bantuan AI ChatGPT ketika mengalami kesulitan dalam memahami beberapa bagian integrasi backend dan autentikasi pada Flutter. AI saya gunakan untuk mencari alternatif penyelesaian dan membantu memahami error yang muncul selama pengerjaan. Setelah itu, saya menyesuaikan solusi yang digunakan dengan kode dan kebutuhan project saya sendiri, kemudian mencoba dan memastikan fitur yang dibuat dapat berjalan sesuai dengan instruksi tugas.
