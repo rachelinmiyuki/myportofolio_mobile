@@ -20,7 +20,7 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
 
   String _title = "";
   String _description = "";
-  String _projectType = "web"; // default, harus salah satu key di bawah
+  String _projectType = "website"; // default, harus salah satu key di bawah
   String _thumbnail = "";
   String _tag1 = "";
   String _tag2 = "";
