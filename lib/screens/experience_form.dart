@@ -1,6 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/main.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
+import 'package:provider/provider.dart';
 
 class ExperienceFormPage extends StatefulWidget {
   const ExperienceFormPage({super.key});
@@ -23,6 +28,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   DateTime? _startedAt;
   DateTime? _endedAt;
   bool _isOngoing = false;
+  bool _isSubmitting = false;
 
   final List<Map<String, String>> _categories = [
     {'value': 'internship', 'label': 'Internship'},
@@ -125,26 +131,47 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     return null;
   }
 
-  void _saveExperience() {
+  Future<void> _saveExperience() async {
     if (!_formKey.currentState!.validate()) return;
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        final categoryLabel = _categories.firstWhere(
-          (category) => category['value'] == _category,
-        )['label'];
+    final auth = context.read<AuthState>();
+    final api = context.read<ApiClient>();
+    final token = auth.token;
+    if (token == null) return;
 
-        return AlertDialog(
+    final experience = Experience(
+      title: _title.trim(),
+      description: _description.trim(),
+      category: _category,
+      thumbnail: _thumbnail.trim(),
+      startedAt: _startedAt!.toUtc().toIso8601String(),
+      endedAt: _isOngoing ? null : _endedAt!.toUtc().toIso8601String(),
+    );
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      await api.createExperience(experience, token: token);
+      if (!mounted) return;
+      final categoryLabel = _categories.firstWhere(
+        (c) => c['value'] == _category,
+      )['label'];
+      await showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
           title: const Text('Pengalaman berhasil ditambahkan!'),
           content: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Nama Pengalaman: $_title'),
+                Text('Nama Pengalaman: ${experience.title}'),
                 const SizedBox(height: 8),
-                Text('Deskripsi: $_description'),
+                Text('Deskripsi: ${experience.description}'),
                 const SizedBox(height: 8),
                 Text('Kategori: $categoryLabel'),
                 const SizedBox(height: 8),
@@ -162,15 +189,35 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('OK'),
             ),
           ],
+        ),
+      );
+      if (!mounted) return;
+      Navigator.pop(context, true); // kembali ke list, list akan refresh
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 401) {
+        await auth.logout();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sesi habis, silakan login ulang.')),
         );
-      },
-    );
+        await ensureLoggedIn(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menyimpan (${e.statusCode})')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
 
   @override
@@ -351,8 +398,14 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  onPressed: _saveExperience,
-                  child: const Text('Simpan Pengalaman'),
+                  onPressed: _isSubmitting ? null : _saveExperience,
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Simpan Pengalaman'),
                 ),
               ),
             ],

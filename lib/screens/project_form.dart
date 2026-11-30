@@ -28,13 +28,10 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
   String _tag4 = "";
   String _detailUrl = "";
 
-  // PENTING: key = value choices di model Django (yang dikirim ke API),
-  // value = label yang tampil di dropdown. Sesuaikan dengan models.py-mu!
   final Map<String, String> _projectTypes = const {
-    'web': 'Web Development',
-    'mobile': 'Mobile Development',
-    'ml': 'Machine Learning',
-    'data': 'Data Science',
+    'website': 'Website',
+    'web-development': 'Website Development',
+    'competition': 'Competition',
     'other': 'Other',
   };
 

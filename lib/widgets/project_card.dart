@@ -7,6 +7,7 @@ import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:provider/provider.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 
 class ItemCard extends StatelessWidget {
   final ItemHomepage item;
@@ -60,8 +61,14 @@ class ItemCard extends StatelessWidget {
         _showSnackBar(context, "Kamu berhasil logout.");
         break;
 
+      case "Lihat Pengalaman":
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ExperienceListScreen()),
+        );
+        break;
+
       default:
-        // Misalnya "Lihat Pengalaman" (layarnya belum ada)
         _showSnackBar(context, "Kamu telah menekan tombol ${item.name}!");
     }
   }
